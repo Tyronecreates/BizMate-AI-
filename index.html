@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BizMate</title>
+<style>
+  /* 1. Colours: change these to restyle the whole app */
+  :root {
+    --paper: #f2f6f4;
+    --white: #ffffff;
+    --ink: #14253d;
+    --soft: #52627a;
+    --rule: #bfd0de;
+    --in: #0b6b4b;
+    --out: #a92337;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink);
+         font: 16px/1.45 system-ui, -apple-system, sans-serif; }
+  main { max-width: 520px; margin: 0 auto; padding: 16px 16px 48px; }
+  h1 { font-size: 1.35rem; margin: 0; }
+  h2 { font-size: 1.05rem; margin: 32px 0 10px; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  input, select, button { font: inherit; color: inherit; min-height: 46px;
+    border: 1px solid var(--rule); border-radius: 8px; background: var(--white); }
+  input, select { padding: 8px 12px; }
+  button { cursor: pointer; font-weight: 600; }
+  :focus-visible { outline: 3px solid #3b7dd8; outline-offset: 2px; }
+
+  .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 16px; }
+  .tabs button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--white); }
+
+  .summary { margin-top: 12px; border-top: 3px solid var(--ink); border-bottom: 3px double var(--ink); }
+  .result { padding: 14px 0; }
+  .result strong { display: block; font-size: 2.2rem; line-height: 1.15;
+    font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .sides { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--rule); }
+  .sides div { padding: 10px 0; min-width: 0; overflow-wrap: anywhere; }
+  .sides div + div { padding-left: 12px; border-left: 1px solid var(--rule); }
+  .sides b { display: block; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+  .in { color: var(--in); }
+  .out { color: var(--out); }
+
+  form label { display: block; margin-top: 12px; font-weight: 600; }
+  form input { display: block; width: 100%; margin-top: 4px; font-weight: 400; }
+  .save { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+  .save button { min-height: 52px; color: var(--white); border: 0; }
+  .save .sale { background: var(--in); }
+  .save .expense { background: var(--out); }
+  #message { min-height: 1.45em; margin: 8px 0 0; font-weight: 600; }
+
+  table { width: 100%; border-collapse: collapse; background: var(--white); font-size: .92rem; }
+  th, td { border-bottom: 1px solid var(--rule); padding: 8px 6px; text-align: left; vertical-align: top; }
+  .num { text-align: right; border-left: 1px solid var(--rule); font-variant-numeric: tabular-nums; }
+  td:first-child { overflow-wrap: anywhere; }
+  td small { display: block; color: var(--soft); }
+  td:last-child { padding: 2px; width: 40px; }
+  .delete { width: 36px; min-height: 40px; border: 0; background: none; color: var(--soft); }
+  .note { color: var(--soft); font-size: .9rem; }
+  #download { width: 100%; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>BizMate</h1>
+    <select id="currency" aria-label="Currency">
+      <option value="GH₵">GH₵</option>
+      <option value="₦">₦</option>
+      <option value="$">$</option>
+      <option value="£">£</option>
+      <option value="€">€</option>
+    </select>
+  </header>
+
+  <div class="tabs" role="group" aria-label="Time period">
+    <button type="button" data-period="today" aria-pressed="true">Today</button>
+    <button type="button" data-period="month" aria-pressed="false">This month</button>
+    <button type="button" data-period="all" aria-pressed="false">All time</button>
+  </div>
+
+  <section class="summary" aria-live="polite">
+    <div class="result">
+      <span id="resultLabel">Profit</span>
+      <strong id="result"></strong>
+    </div>
+    <div class="sides">
+      <div>Sales <b class="in" id="totalIn"></b></div>
+      <div>Expenses <b class="out" id="totalOut"></b></div>
+    </div>
+  </section>
+
+  <h2>Add a record</h2>
+  <form id="form" novalidate>
+    <label>Amount
+      <input id="amount" inputmode="decimal" autocomplete="off" placeholder="0.00">
+    </label>
+    <label>What was it for?
+      <input id="description" maxlength="80" autocomplete="off" placeholder="e.g. 2 bags of rice">
+    </label>
+    <label>Date
+      <input id="date" type="date">
+    </label>
+    <div class="save">
+      <button class="sale" value="sale">Save sale</button>
+      <button class="expense" value="expense">Save expense</button>
+    </div>
+    <p id="message" role="status"></p>
+  </form>
+
+  <h2>Records</h2>
+  <p id="empty" class="note"></p>
+  <table id="table">
+    <thead>
+      <tr><th>Item</th><th class="num">In</th><th class="num">Out</th><th><span hidden>Delete</span></th></tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+
+  <h2>Backup</h2>
+  <button type="button" id="download">Download all records</button>
+  <p class="note">Records are saved only in this browser on this device. Clearing your browser data can erase them, so download a copy often. This version cannot load a downloaded file back in. Changing the currency changes the symbol only and does not convert amounts.</p>
+</main>
+
+<script>
+  // 2. Saved data. Money is stored in whole cents/pesewas to avoid rounding errors.
+  const RECORDS_KEY = "bizmate.records.v1";
+  const CURRENCY_KEY = "bizmate.currency";
+  const $ = (id) => document.getElementById(id);
+
+  let records = [];
+  let canSave = true;
+  let period = "today";
+
+  function load() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(RECORDS_KEY) || "[]");
+      if (!Array.isArray(saved)) throw new Error("Unexpected data");
+      records = saved;
+      $("currency").value = localStorage.getItem(CURRENCY_KEY) || "GH₵";
+    } catch (error) {
+      canSave = false; // never overwrite data we could not read
+      say("Your records could not be opened, so saving is off. Try a normal (not private) browser tab.");
+    }
+  }
+
+  function store(newRecords) {
+    if (!canSave) return false;
+    try {
+      localStorage.setItem(RECORDS_KEY, JSON.stringify(newRecords));
+      records = newRecords;
+      return true;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  // 3. Helpers
+  function today() {
+    const d = new Date();
+    const two = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+  }
+
+  function number(cents) {
+    return (cents / 100).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function money(cents) {
+    return `${cents < 0 ? "-" : ""}${$("currency").value} ${number(Math.abs(cents))}`;
+  }
+
+  // Accepts 25, 25.5 or 1,250.50. Returns null for anything else.
+  function toCents(text) {
+    const value = text.trim();
+    if (!/^(\d+|\d{1,3}(,\d{3})+)(\.\d{1,2})?$/.test(value)) return null;
+    const cents = Math.round(Number(value.replace(/,/g, "")) * 100);
+    return cents > 0 && cents <= 100000000000 ? cents : null;
+  }
+
+  function say(text) { $("message").textContent = text; }
+
+  // 4. Draw the screen
+  function render() {
+    const now = today();
+    const shown = records
+      .filter((r) => period === "all"
+        || (period === "today" && r.date === now)
+        || (period === "month" && r.date.slice(0, 7) === now.slice(0, 7)))
+      .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+
+    const total = (type) => shown.filter((r) => r.type === type).reduce((sum, r) => sum + r.cents, 0);
+    const sales = total("sale");
+    const expenses = total("expense");
+    const profit = sales - expenses;
+
+    $("resultLabel").textContent = profit < 0 ? "Loss" : "Profit";
+    $("result").textContent = money(Math.abs(profit));
+    $("result").className = profit < 0 ? "out" : "";
+    $("totalIn").textContent = money(sales);
+    $("totalOut").textContent = money(expenses);
+
+    $("rows").replaceChildren(...shown.map((r) => {
+      const row = document.createElement("tr");
+      const item = document.createElement("td");
+      item.textContent = r.description;
+      const date = document.createElement("small");
+      date.textContent = r.date;
+      item.append(date);
+
+      const cell = (type) => {
+        const td = document.createElement("td");
+        td.className = "num " + (type === "sale" ? "in" : "out");
+        td.textContent = r.type === type ? number(r.cents) : "";
+        return td;
+      };
+
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "delete";
+      button.textContent = "✕";
+      button.setAttribute("aria-label", `Delete ${r.description}`);
+      button.onclick = () => {
+        if (!confirm(`Delete "${r.description}" (${money(r.cents)})?`)) return;
+        say(store(records.filter((x) => x.id !== r.id)) ? "Record deleted." : "Could not delete the record.");
+        render();
+      };
+      const last = document.createElement("td");
+      last.append(button);
+
+      row.append(item, cell("sale"), cell("expense"), last);
+      return row;
+    }));
+
+    $("table").hidden = shown.length === 0;
+    $("empty").hidden = shown.length > 0;
+    $("empty").textContent = "No records for this period yet. Add a sale or expense above.";
+  }
+
+  // 5. Buttons and form
+  // The keyboard's return key must not guess between a sale and an expense.
+  $("form").addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || event.target.tagName !== "INPUT") return;
+    event.preventDefault();
+    event.target.blur();
+    say("Now tap Save sale or Save expense.");
+  });
+
+  $("form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const type = event.submitter && event.submitter.value;
+    if (!type) return say("Tap Save sale or Save expense.");
+    const cents = toCents($("amount").value);
+    const description = $("description").value.trim();
+    const date = $("date").value;
+    if (cents === null) return say("Enter an amount above zero, like 25 or 25.50.");
+    if (!description) return say("Say what it was for.");
+    if (!date || date > today()) return say("Choose today or an earlier date.");
+
+    const record = { id: Date.now(), type, cents, description, date };
+    if (!store([...records, record])) return say("Not saved. Your browser is blocking or has run out of storage.");
+    $("amount").value = "";
+    $("description").value = "";
+    say(`${type === "sale" ? "Sale" : "Expense"} saved: ${money(cents)} on ${date}.`);
+    render();
+  });
+
+  document.querySelectorAll("[data-period]").forEach((tab) => {
+    tab.onclick = () => {
+      period = tab.dataset.period;
+      document.querySelectorAll("[data-period]").forEach((t) => t.setAttribute("aria-pressed", t === tab));
+      render();
+    };
+  });
+
+  $("currency").onchange = () => {
+    try { localStorage.setItem(CURRENCY_KEY, $("currency").value); } catch (error) {}
+    render();
+  };
+
+  $("download").onclick = () => {
+    if (!records.length) return say("There are no records to download yet.");
+    // A leading ' stops spreadsheets from running text as a formula.
+    const quote = (text) => `"${String(text).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
+    const lines = ["Date,Type,Description,Amount,Currency", ...records.map((r) =>
+      [r.date, r.type, quote(r.description), (r.cents / 100).toFixed(2), $("currency").value].join(","))];
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\n")], { type: "text/csv" }));
+    link.download = `bizmate-${today()}.csv`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  };
+
+  // Keep the date and totals right if the app stays open past midnight.
+  let currentDay = today();
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden || today() === currentDay) return;
+    if ($("date").value === currentDay) $("date").value = today();
+    currentDay = today();
+    $("date").max = currentDay;
+    render();
+  });
+
+  $("date").value = today();
+  $("date").max = today();
+  load();
+  render();
+</script>
+</body>
+</html>
