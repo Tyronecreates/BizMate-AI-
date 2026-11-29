@@ -45,6 +45,9 @@
 
   form label { display: block; margin-top: 12px; font-weight: 600; }
   form input { display: block; width: 100%; margin-top: 4px; font-weight: 400; }
+  /* iPhone: stop the date box sticking out past the other boxes */
+  form input[type="date"] { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; }
+  input[type="date"]::-webkit-date-and-time-value { text-align: left; min-height: 1.45em; }
   .save { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
   .save button { min-height: 52px; color: var(--white); border: 0; }
   .save .sale { background: var(--in); }
